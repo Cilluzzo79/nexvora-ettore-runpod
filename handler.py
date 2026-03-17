@@ -74,15 +74,16 @@ def generate_embeddings(texts: list[str], batch_size: int = 128) -> list[list[fl
     return all_embeddings
 
 
-async def save_to_db(documents, embeddings, specialist, fonte):
-    """Salva embeddings su PostgreSQL + pgvector."""
-    import asyncpg
+def save_to_db_sync(documents, embeddings, specialist, fonte):
+    """Salva embeddings su PostgreSQL + pgvector (sincrono)."""
+    import psycopg2
 
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise ValueError("DATABASE_URL non configurata")
 
-    conn = await asyncpg.connect(database_url)
+    conn = psycopg2.connect(database_url)
+    cur = conn.cursor()
     inserted = 0
     errors = 0
 
@@ -92,25 +93,23 @@ async def save_to_db(documents, embeddings, specialist, fonte):
                 vector_str = f"[{','.join(str(v) for v in embedding)}]"
                 metadata_json = json.dumps(doc.get("metadata", {}), ensure_ascii=False)
 
-                await conn.execute(
+                cur.execute(
                     """INSERT INTO ettore_knowledge
                        (specialist, fonte, titolo, testo, riferimento, embedding, metadata)
-                       VALUES ($1, $2, $3, $4, $5, $6::vector, $7::jsonb)
+                       VALUES (%s, %s, %s, %s, %s, %s::vector, %s::jsonb)
                        ON CONFLICT DO NOTHING""",
-                    specialist,
-                    fonte,
-                    doc["titolo"],
-                    doc["testo"],
-                    doc.get("riferimento"),
-                    vector_str,
-                    metadata_json,
+                    (specialist, fonte, doc["titolo"], doc["testo"],
+                     doc.get("riferimento"), vector_str, metadata_json),
                 )
                 inserted += 1
             except Exception as e:
                 errors += 1
                 logger.error(f"DB insert error: {e}")
+                conn.rollback()
+        conn.commit()
     finally:
-        await conn.close()
+        cur.close()
+        conn.close()
 
     return inserted, errors
 
@@ -135,7 +134,7 @@ def handler(event: dict) -> dict:
     embeddings = generate_embeddings(texts, batch_size)
 
     # 2. Salva su DB
-    inserted, errors = asyncio.run(save_to_db(documents, embeddings, specialist, fonte))
+    inserted, errors = save_to_db_sync(documents, embeddings, specialist, fonte)
 
     elapsed = time.monotonic() - start
     result = {

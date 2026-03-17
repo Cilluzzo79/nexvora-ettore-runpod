@@ -1,4 +1,4 @@
 transformers==4.41.0
 sentencepiece==0.2.0
-asyncpg==0.29.0
+psycopg2-binary==2.9.9
 runpod==1.6.2
