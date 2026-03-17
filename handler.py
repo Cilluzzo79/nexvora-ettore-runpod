@@ -34,7 +34,7 @@ logger.info(f"Caricamento {MODEL_NAME} su {DEVICE}...")
 tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
 model = AutoModel.from_pretrained(MODEL_NAME).to(DEVICE)
 model.eval()
-logger.info(f"Modello pronto su {DEVICE} | VRAM: {torch.cuda.get_device_properties(0).total_mem / 1e9:.1f}GB" if DEVICE == "cuda" else "CPU mode")
+logger.info(f"Modello pronto su {DEVICE} | VRAM: {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f}GB" if DEVICE == "cuda" else "CPU mode")
 
 
 def mean_pooling(model_output, attention_mask):
